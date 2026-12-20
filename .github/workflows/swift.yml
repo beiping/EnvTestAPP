@@ -32,5 +32,6 @@ jobs:
               .map { String($0.split(separator: "-").first!) }.unique()
           print("=== \(ProcessInfo.processInfo.operatingSystemVersionString) ===")
           print(langs.sorted().joined(separator: ", "))
+          '
     - name: Run tests
       run: swift test -v
