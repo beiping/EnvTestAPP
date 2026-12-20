@@ -8,9 +8,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        include:
+          - os: macos-15
+            platform: macos
+          - os: macos-26
+            platform: macos
+          - os: macos-15
+            platform: ios
+          - os: macos-26
+            platform: ios
     steps:
-      - run: |
+      - name: macOS
+        if: matrix.platform == 'macos'
+        run: |
           swift -e '
           import AVFoundation
           extension Sequence where Element: Hashable {
@@ -21,6 +31,29 @@ jobs:
               .filter { $0.audioFileSettings.count > 0 }
               .map { $0.language }.unique()
               .map { String($0.split(separator: "-").first!) }.unique()
-          print("=== \(ProcessInfo.processInfo.operatingSystemVersionString) ===")
+          print("=== macOS \(ProcessInfo.processInfo.operatingSystemVersionString) ===")
           print(langs.sorted().joined(separator: ", "))
           '
+
+      - name: iOS
+        if: matrix.platform == 'ios'
+        run: |
+          cat > /tmp/v.swift << 'EOF'
+          import AVFoundation
+          extension Sequence where Element: Hashable {
+              func unique() -> [Element] { var s = Set<Element>(); return filter { s.insert($0).inserted } }
+          }
+          let langs = AVSpeechSynthesisVoice.speechVoices()
+              .filter { !$0.identifier.contains(".eloquence.") }
+              .filter { $0.audioFileSettings.count > 0 }
+              .map { $0.language }.unique()
+              .map { String($0.split(separator: "-").first!) }.unique()
+          print("=== iOS \(ProcessInfo.processInfo.operatingSystemVersionString) ===")
+          print(langs.sorted().joined(separator: ", "))
+          EOF
+          DEVICE=$(xcrun simctl list devices available | grep -m1 iPhone | sed -E 's/^ *([^(]+).*/\1/' | xargs)
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          swiftc -sdk "$SDK" -target arm64-apple-ios-simulator /tmp/v.swift -o /tmp/v
+          xcrun simctl spawn booted /tmp/v
