@@ -19,8 +19,7 @@ jobs:
     - name: Build
       run: swift build -v
     - name: cmd1
-    run: |
-          swift -e '
+    run: swift -e '
           import AVFoundation
           extension Sequence where Element: Hashable {
               func unique() -> [Element] { var s = Set<Element>(); return filter { s.insert($0).inserted } }
